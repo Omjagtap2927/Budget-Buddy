@@ -3,14 +3,28 @@ import { useApp } from '../context/AppContext'
 import { formatCurrency, filterByMonth, totalByType } from '../utils/helpers'
 import { PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Legend } from 'recharts'
 import { format, subMonths } from 'date-fns'
+import { Download } from 'lucide-react'
+import exportMonthlyPdf from '../utils/exportMonthlyPdf'
 
 export default function Analytics() {
-  const { state } = useApp()
+  const { state, user } = useApp()
   const [month, setMonth] = useState(format(new Date(), 'yyyy-MM'))
 
   const monthTxns = filterByMonth(state.transactions, month)
   const income  = totalByType(monthTxns, 'income')
   const expense = totalByType(monthTxns, 'expense')
+
+  function exportPdf() {
+    exportMonthlyPdf({
+      month,
+      transactions: state.transactions,
+      accounts: state.accounts,
+      categories: state.categories,
+      budgets: state.budgets,
+      userEmail: user?.email || '',
+      currency: state.currency,
+    })
+  }
 
   // Pie data - expense by category
   const pieData = state.categories
@@ -44,9 +58,14 @@ export default function Analytics() {
 
   return (
     <div className="p-4 pb-24 md:pb-4 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">Analytics</h1>
-        <input className="input w-36" type="month" value={month} onChange={e => setMonth(e.target.value)} />
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-xl font-bold">Analytics</h1>
+          <input className="input w-36" type="month" value={month} onChange={e => setMonth(e.target.value)} />
+        </div>
+        <button onClick={exportPdf} className="btn-primary flex items-center gap-1 text-sm">
+          <Download size={14} /> Export PDF
+        </button>
       </div>
 
       {/* Summary */}

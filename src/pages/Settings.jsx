@@ -1,17 +1,19 @@
 import React, { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { supabase } from '../lib/supabase'
 import { CURRENCIES } from '../utils/helpers'
-import { Moon, Sun, Lock, Download, Upload, Plus } from 'lucide-react'
+import { Moon, Sun, Lock, Download, Upload, Plus, LogOut } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const CAT_ICONS = ['🍔','🏠','✈️','⚡','💊','🛍️','🎮','📚','🐾','🎬','🍺','🏋️','💄','🔧','🎁','🌿']
 const CAT_COLORS = ['#f97316','#8b5cf6','#06b6d4','#eab308','#ef4444','#ec4899','#22c55e','#3b82f6','#10b981','#f43f5e']
 
 export default function Settings() {
-  const { state, dispatch } = useApp()
+  const { state, dispatch, user, signOut, refresh } = useApp()
   const [pinForm, setPinForm] = useState({ pin: '', confirm: '' })
   const [showCatForm, setShowCatForm] = useState(false)
   const [catForm, setCatForm] = useState({ name: '', icon: '🍔', color: '#f97316', type: 'expense' })
+  const [migrating, setMigrating] = useState(false)
 
   function setPin(e) {
     e.preventDefault()
@@ -29,6 +31,87 @@ export default function Settings() {
     toast.success('Category added!')
     setShowCatForm(false)
     setCatForm({ name: '', icon: '🍔', color: '#f97316', type: 'expense' })
+  }
+
+  async function migrateLocalData() {
+    if (!user) return toast.error('Log in first')
+    const raw = localStorage.getItem('em_state')
+    if (!raw) return toast.error('No local data found to migrate')
+    let parsed
+    try { parsed = JSON.parse(raw) } catch { return toast.error('Invalid local data') }
+
+    setMigrating(true)
+    try {
+      // 1) Accounts (id mapping: old local id -> new Supabase id)
+      const accountMap = {}
+      if (parsed.accounts?.length) {
+        const { data: inserted, error: aErr } = await supabase.from('accounts').insert(
+          parsed.accounts.map(a => ({ user_id: user.id, name: a.name, icon: a.icon, color: a.color, balance: a.balance || 0 }))
+        ).select()
+        if (aErr) throw aErr
+        inserted?.forEach((row, i) => { accountMap[parsed.accounts[i].id] = row.id })
+      }
+
+      // 2) Categories
+      const categoryMap = {}
+      if (parsed.categories?.length) {
+        const { data: inserted, error: cErr } = await supabase.from('categories').insert(
+          parsed.categories.map(c => ({ user_id: user.id, name: c.name, icon: c.icon, color: c.color, type: c.type }))
+        ).select()
+        if (cErr) throw cErr
+        inserted?.forEach((row, i) => { categoryMap[parsed.categories[i].id] = row.id })
+      }
+
+      // 3) Transactions
+      if (parsed.transactions?.length) {
+        const rows = parsed.transactions.map(t => ({
+          user_id: user.id,
+          type: t.type,
+          amount: t.amount,
+          account_id: accountMap[t.accountId] || null,
+          to_account_id: t.toAccountId ? accountMap[t.toAccountId] : null,
+          category_id: (t.categoryId === 'transfer' || !categoryMap[t.categoryId]) ? null : categoryMap[t.categoryId],
+          date: t.date,
+          payment_mode: t.paymentMode,
+          note: t.note,
+          tags: t.tags || [],
+        }))
+        const { error: tErr } = await supabase.from('transactions').insert(rows)
+        if (tErr) throw tErr
+      }
+
+      // 4) Budgets (skip budgets whose category was not migrated)
+      if (parsed.budgets?.length) {
+        const budgetRows = parsed.budgets
+          .filter(b => categoryMap[b.categoryId])
+          .map(b => ({ user_id: user.id, category_id: categoryMap[b.categoryId], "limit": b.limit, month: b.month }))
+        const { error: bErr } = await supabase.from('budgets').insert(budgetRows)
+        if (bErr) throw bErr
+      }
+
+      // 5) Goals
+      if (parsed.goals?.length) {
+        const { error: gErr } = await supabase.from('goals').insert(
+          parsed.goals.map(g => ({ user_id: user.id, name: g.name, target: g.target, saved: g.saved || 0, icon: g.icon, deadline: g.deadline }))
+        )
+        if (gErr) throw gErr
+      }
+
+      // 6) Recurring
+      if (parsed.recurring?.length) {
+        const { error: rErr } = await supabase.from('recurring').insert(
+          parsed.recurring.map(r => ({ user_id: user.id, name: r.name, amount: r.amount, category_id: categoryMap[r.categoryId], account_id: accountMap[r.accountId] || null, frequency: r.frequency, next_date: r.nextDate, payment_mode: r.paymentMode, note: r.note }))
+        )
+        if (rErr) throw rErr
+      }
+
+      toast.success('Local data migrated to cloud!')
+      await refresh()
+    } catch (err) {
+      toast.error('Migration failed: ' + (err.message || 'unknown error'))
+    } finally {
+      setMigrating(false)
+    }
   }
 
   function exportData() {
@@ -57,7 +140,20 @@ export default function Settings() {
 
   return (
     <div className="p-4 pb-24 md:pb-4 max-w-2xl mx-auto">
-      <h1 className="text-xl font-bold mb-6">Settings</h1>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-xl font-bold">Settings</h1>
+        {user && (
+          <div className="flex items-center gap-3">
+            <div>
+              <p className="text-xs text-gray-500">Signed in as</p>
+              <p className="text-sm font-medium truncate max-w-xs">{user.email}</p>
+            </div>
+            <button onClick={signOut} className="text-red-500 hover:text-red-700 dark:hover:text-red-400 text-sm flex items-center gap-1">
+              <LogOut size={16} /> Logout
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Appearance */}
       <div className="card mb-4">
@@ -152,6 +248,12 @@ export default function Settings() {
             <Upload size={16} /> Import Backup
             <input type="file" accept=".json" className="hidden" onChange={importData} />
           </label>
+          <button onClick={migrateLocalData} disabled={migrating} className={`btn-ghost flex items-center gap-2 justify-center border border-blue-200 dark:border-blue-500/30 ${migrating ? 'opacity-60' : ''}`}>
+            {migrating ? 'Migrating...' : 'Migrate Local Data to Cloud'}
+          </button>
+          <button onClick={() => signOut()} className="text-red-500 text-sm py-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl flex items-center gap-1 justify-center">
+            <LogOut size={16} /> Logout
+          </button>
           <button onClick={() => {
             if (confirm('Delete ALL data? This cannot be undone.')) {
               localStorage.removeItem('em_state')

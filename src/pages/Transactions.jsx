@@ -1,13 +1,14 @@
 import React, { useState, useMemo } from 'react'
 import { useApp } from '../context/AppContext'
 import { formatCurrency } from '../utils/helpers'
-import { Search, Trash2, Plus, Filter } from 'lucide-react'
+import { Search, Trash2, Plus, Filter, Download } from 'lucide-react'
 import AddTransactionModal from '../components/AddTransactionModal'
 import toast from 'react-hot-toast'
 import { PAYMENT_MODES } from '../utils/helpers'
+import exportMonthlyPdf from '../utils/exportMonthlyPdf'
 
 export default function Transactions() {
-  const { state, dispatch } = useApp()
+  const { state, dispatch, user } = useApp()
   const [showAdd, setShowAdd] = useState(false)
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState({ type: '', categoryId: '', paymentMode: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '' })
@@ -52,12 +53,25 @@ export default function Transactions() {
     toast.success('Exported!')
   }
 
+  function exportPdf() {
+    exportMonthlyPdf({
+      month: null,
+      transactions: state.transactions,
+      accounts: state.accounts,
+      categories: state.categories,
+      budgets: state.budgets,
+      userEmail: user?.email || '',
+      currency: state.currency,
+    })
+  }
+
   return (
     <div className="p-4 pb-24 md:pb-4 max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl font-bold">Transactions</h1>
         <div className="flex gap-2">
           <button onClick={exportCSV} className="btn-ghost text-xs">Export CSV</button>
+          <button onClick={exportPdf} className="btn-ghost text-xs">Export PDF</button>
           <button onClick={() => setShowAdd(true)} className="btn-primary flex items-center gap-1"><Plus size={14} />Add</button>
         </div>
       </div>

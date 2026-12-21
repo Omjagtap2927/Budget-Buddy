@@ -1,10 +1,11 @@
 import React from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AppProvider, useApp } from './context/AppContext'
 import Sidebar from './components/Sidebar'
 import BottomNav from './components/BottomNav'
 import LockScreen from './components/LockScreen'
+import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
 import Analytics from './pages/Analytics'
@@ -15,7 +16,11 @@ import Recurring from './pages/Recurring'
 import Settings from './pages/Settings'
 
 function AppLayout() {
-  const { state } = useApp()
+  const { state, user, isAuthLoading } = useApp()
+  if (isAuthLoading) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading...</div>
+  }
+  if (!user) return <Navigate to="/login" replace />
   if (state.isLocked) return <LockScreen />
   return (
     <div className="flex min-h-screen">
@@ -41,7 +46,10 @@ export default function App() {
   return (
     <AppProvider>
       <BrowserRouter>
-        <AppLayout />
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<AppLayout />} />
+        </Routes>
         <Toaster position="top-center" toastOptions={{ className: 'dark:bg-gray-800 dark:text-white text-sm' }} />
       </BrowserRouter>
     </AppProvider>
