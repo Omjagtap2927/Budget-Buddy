@@ -126,67 +126,95 @@ alter table public.goals enable row level security;
 alter table public.recurring enable row level security;
 
 -- Profiles: users manage their own row
+drop policy if exists profiles_select_own on public.profiles;
 create policy profiles_select_own on public.profiles
   for select using (auth.uid() = id);
+drop policy if exists profiles_insert_own on public.profiles;
 create policy profiles_insert_own on public.profiles
   for insert with check (auth.uid() = id);
+drop policy if exists profiles_update_own on public.profiles;
 create policy profiles_update_own on public.profiles
   for update using (auth.uid() = id);
+drop policy if exists profiles_delete_own on public.profiles;
 create policy profiles_delete_own on public.profiles
   for delete using (auth.uid() = id);
 
 -- Generic user-owned tables: auth.uid() = user_id
+drop policy if exists accounts_select_own on public.accounts;
 create policy accounts_select_own on public.accounts
   for select using (auth.uid() = user_id);
+drop policy if exists accounts_insert_own on public.accounts;
 create policy accounts_insert_own on public.accounts
   for insert with check (auth.uid() = user_id);
+drop policy if exists accounts_update_own on public.accounts;
 create policy accounts_update_own on public.accounts
   for update using (auth.uid() = user_id);
+drop policy if exists accounts_delete_own on public.accounts;
 create policy accounts_delete_own on public.accounts
   for delete using (auth.uid() = user_id);
 
+drop policy if exists categories_select_own on public.categories;
 create policy categories_select_own on public.categories
   for select using (auth.uid() = user_id);
+drop policy if exists categories_insert_own on public.categories;
 create policy categories_insert_own on public.categories
   for insert with check (auth.uid() = user_id);
+drop policy if exists categories_update_own on public.categories;
 create policy categories_update_own on public.categories
   for update using (auth.uid() = user_id);
+drop policy if exists categories_delete_own on public.categories;
 create policy categories_delete_own on public.categories
   for delete using (auth.uid() = user_id);
 
+drop policy if exists transactions_select_own on public.transactions;
 create policy transactions_select_own on public.transactions
   for select using (auth.uid() = user_id);
+drop policy if exists transactions_insert_own on public.transactions;
 create policy transactions_insert_own on public.transactions
   for insert with check (auth.uid() = user_id);
+drop policy if exists transactions_update_own on public.transactions;
 create policy transactions_update_own on public.transactions
   for update using (auth.uid() = user_id);
+drop policy if exists transactions_delete_own on public.transactions;
 create policy transactions_delete_own on public.transactions
   for delete using (auth.uid() = user_id);
 
+drop policy if exists budgets_select_own on public.budgets;
 create policy budgets_select_own on public.budgets
   for select using (auth.uid() = user_id);
+drop policy if exists budgets_insert_own on public.budgets;
 create policy budgets_insert_own on public.budgets
   for insert with check (auth.uid() = user_id);
+drop policy if exists budgets_update_own on public.budgets;
 create policy budgets_update_own on public.budgets
   for update using (auth.uid() = user_id);
+drop policy if exists budgets_delete_own on public.budgets;
 create policy budgets_delete_own on public.budgets
   for delete using (auth.uid() = user_id);
 
+drop policy if exists goals_select_own on public.goals;
 create policy goals_select_own on public.goals
   for select using (auth.uid() = user_id);
+drop policy if exists goals_insert_own on public.goals;
 create policy goals_insert_own on public.goals
   for insert with check (auth.uid() = user_id);
+drop policy if exists goals_update_own on public.goals;
 create policy goals_update_own on public.goals
   for update using (auth.uid() = user_id);
+drop policy if exists goals_delete_own on public.goals;
 create policy goals_delete_own on public.goals
   for delete using (auth.uid() = user_id);
 
+drop policy if exists recurring_select_own on public.recurring;
 create policy recurring_select_own on public.recurring
   for select using (auth.uid() = user_id);
+drop policy if exists recurring_insert_own on public.recurring;
 create policy recurring_insert_own on public.recurring
   for insert with check (auth.uid() = user_id);
+drop policy if exists recurring_update_own on public.recurring;
 create policy recurring_update_own on public.recurring
   for update using (auth.uid() = user_id);
+drop policy if exists recurring_delete_own on public.recurring;
 create policy recurring_delete_own on public.recurring
   for delete using (auth.uid() = user_id);
 
