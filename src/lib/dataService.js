@@ -106,6 +106,9 @@ export const addGoal = async (userId, goal) => {
 }
 
 export const updateGoal = async (userId, id, updates) => {
+  const { error } = await supabase.from('goals').update(updates).eq('id', id).eq('user_id', userId)
+  if (error) handleError(error, 'updateGoal')
+}
 
 export const DEFAULT_CATEGORIES = [
   { name: 'Food & Dining', icon: '🍔', color: '#f97316', type: 'expense' },
@@ -134,9 +137,6 @@ export const seedDefaultData = async (userId) => {
     await addAccount(userId, acc)
   }
   await markSeeded(userId)
-}
-  const { error } = await supabase.from('goals').update(updates).eq('id', id).eq('user_id', userId)
-  if (error) handleError(error, 'updateGoal')
 }
 
 export const deleteGoal = async (userId, id) => {
