@@ -1,26 +1,40 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { PAYMENT_MODES } from '../utils/helpers'
 import { X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 
+function uniqueByName(items) {
+  const seen = new Set()
+  return items.filter(item => {
+    const name = item.name.trim().toLowerCase()
+    if (seen.has(name)) return false
+    seen.add(name)
+    return true
+  })
+}
+
 export default function AddTransactionModal({ onClose }) {
   const { state, dispatch } = useApp()
   const [type, setType] = useState('expense')
+  const submissionStarted = useRef(false)
   const [form, setForm] = useState({
     amount: '', categoryId: '', accountId: state.accounts[0]?.id || '',
     date: format(new Date(), 'yyyy-MM-dd'), paymentMode: 'UPI', note: '', tags: '',
   })
 
-  const categories = state.categories.filter(c => c.type === type)
+  const categories = uniqueByName(state.categories.filter(c => c.type === type))
+  const accounts = uniqueByName(state.accounts)
 
   function set(k, v) { setForm(f => ({ ...f, [k]: v })) }
 
   function submit(e) {
     e.preventDefault()
+    if (submissionStarted.current) return
     if (!form.amount || isNaN(form.amount) || +form.amount <= 0) return toast.error('Enter valid amount')
     if (!form.categoryId) return toast.error('Select a category')
+    submissionStarted.current = true
     dispatch({
       type: 'ADD_TRANSACTION',
       payload: { ...form, amount: +form.amount, type, tags: form.tags.split(',').map(t => t.trim()).filter(Boolean) }
@@ -71,14 +85,14 @@ export default function AddTransactionModal({ onClose }) {
             <div>
               <label className="text-xs text-gray-500 mb-1 block">Account</label>
               <select className="input" value={form.accountId} onChange={e => set('accountId', e.target.value)}>
-                {state.accounts.map(a => <option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}
+                {accounts.map(a => <option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}
               </select>
             </div>
             {type === 'transfer' && (
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">To Account</label>
                 <select className="input" value={form.toAccountId || ''} onChange={e => set('toAccountId', e.target.value)}>
-                  {state.accounts.filter(a => a.id !== form.accountId).map(a => <option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}
+                  {accounts.filter(a => a.id !== form.accountId).map(a => <option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}
                 </select>
               </div>
             )}

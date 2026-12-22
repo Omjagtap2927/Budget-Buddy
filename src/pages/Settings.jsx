@@ -26,8 +26,14 @@ export default function Settings() {
 
   function addCategory(e) {
     e.preventDefault()
-    if (!catForm.name) return toast.error('Enter category name')
-    dispatch({ type: 'ADD_CATEGORY', payload: catForm })
+    const name = catForm.name.trim()
+    if (!name) return toast.error('Enter category name')
+    if (state.categories.some(category =>
+      category.name.trim().toLowerCase() === name.toLowerCase() && category.type === catForm.type
+    )) {
+      return toast.error('This category already exists')
+    }
+    dispatch({ type: 'ADD_CATEGORY', payload: { ...catForm, name } })
     toast.success('Category added!')
     setShowCatForm(false)
     setCatForm({ name: '', icon: '🍔', color: '#f97316', type: 'expense' })

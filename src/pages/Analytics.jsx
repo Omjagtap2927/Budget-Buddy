@@ -5,6 +5,7 @@ import { PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, ResponsiveCo
 import { format, subMonths } from 'date-fns'
 import { Download } from 'lucide-react'
 import exportMonthlyPdf from '../utils/exportMonthlyPdf'
+import toast from 'react-hot-toast'
 
 export default function Analytics() {
   const { state, user } = useApp()
@@ -15,15 +16,21 @@ export default function Analytics() {
   const expense = totalByType(monthTxns, 'expense')
 
   function exportPdf() {
-    exportMonthlyPdf({
-      month,
-      transactions: state.transactions,
-      accounts: state.accounts,
-      categories: state.categories,
-      budgets: state.budgets,
-      userEmail: user?.email || '',
-      currency: state.currency,
-    })
+    try {
+      exportMonthlyPdf({
+        month,
+        transactions: state.transactions,
+        accounts: state.accounts,
+        categories: state.categories,
+        budgets: state.budgets,
+        userEmail: user?.email || '',
+        currency: state.currency,
+      })
+      toast.success('Analytics PDF downloaded')
+    } catch (error) {
+      console.error('Failed to export analytics PDF:', error)
+      toast.error(`PDF export failed: ${error.message || 'unknown error'}`)
+    }
   }
 
   // Pie data - expense by category

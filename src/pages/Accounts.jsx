@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { formatCurrency } from '../utils/helpers'
-import { Plus, ArrowLeftRight } from 'lucide-react'
+import { Plus, ArrowLeftRight, Download } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
+import exportTransfersPdf from '../utils/exportTransfersPdf'
 
 const ICONS = ['💵','🏦','💳','📱','💰','🏧','💎','🪙']
 const COLORS = ['#22c55e','#3b82f6','#8b5cf6','#f97316','#ef4444','#06b6d4','#eab308','#ec4899']
@@ -17,8 +18,12 @@ export default function Accounts() {
 
   function addAccount(e) {
     e.preventDefault()
-    if (!form.name) return toast.error('Enter account name')
-    dispatch({ type: 'ADD_ACCOUNT', payload: { ...form, balance: +form.initialBalance || 0 } })
+    const name = form.name.trim()
+    if (!name) return toast.error('Enter account name')
+    if (state.accounts.some(account => account.name.trim().toLowerCase() === name.toLowerCase())) {
+      return toast.error('An account with this name already exists')
+    }
+    dispatch({ type: 'ADD_ACCOUNT', payload: { ...form, name, balance: +form.initialBalance || 0 } })
     toast.success('Account added!')
     setShowAdd(false)
     setForm({ name: '', icon: '💵', color: '#22c55e', initialBalance: '' })
@@ -34,6 +39,25 @@ export default function Accounts() {
     setShowTransfer(false)
   }
 
+  function exportTransferPdf() {
+    const transfers = state.transactions.filter(transaction => transaction.type === 'transfer')
+    if (transfers.length === 0) {
+      return toast.error('No transfers to export')
+    }
+    try {
+      exportTransfersPdf({
+        transactions: transfers,
+        accounts: state.accounts,
+        currency: state.currency,
+        userEmail: state.user?.email || '',
+      })
+      toast.success('Transfer PDF downloaded')
+    } catch (error) {
+      console.error('Failed to export transfer PDF:', error)
+      toast.error(`PDF export failed: ${error.message || 'unknown error'}`)
+    }
+  }
+
   const totalBalance = state.accounts.reduce((s, a) => s + a.balance, 0)
 
   return (
@@ -41,6 +65,7 @@ export default function Accounts() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold">Accounts</h1>
         <div className="flex gap-2">
+          <button onClick={exportTransferPdf} className="btn-ghost flex items-center gap-1 text-sm"><Download size={14} />Transfer PDF</button>
           <button onClick={() => setShowTransfer(true)} className="btn-ghost flex items-center gap-1 text-sm"><ArrowLeftRight size={14} />Transfer</button>
           <button onClick={() => setShowAdd(true)} className="btn-primary flex items-center gap-1"><Plus size={14} />Add</button>
         </div>

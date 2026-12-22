@@ -69,7 +69,7 @@ function reducer(state, action) {
     case 'RESET':
       return { ...INITIAL_STATE, pinLock: state.pinLock }
     case 'ADD_TRANSACTION': {
-      const tx = { ...action.payload, id: uuid(), createdAt: new Date().toISOString() }
+      const tx = { ...action.payload, id: action.payload.id || uuid(), createdAt: new Date().toISOString() }
       const accounts = state.accounts.map(a => {
         if (a.id !== tx.accountId) return a
         const delta = tx.type === 'income' ? tx.amount : tx.type === 'expense' ? -tx.amount : 0
@@ -90,7 +90,7 @@ function reducer(state, action) {
       return { ...state, accounts: [...state.accounts, { ...action.payload, id: uuid(), balance: 0 }] }
     case 'TRANSFER': {
       const { fromId, toId, amount, date, note } = action.payload
-      const txOut = { id: uuid(), type: 'transfer', amount, accountId: fromId, toAccountId: toId, date, note, categoryId: 'transfer', createdAt: new Date().toISOString() }
+      const txOut = { id: action.payload.id || uuid(), type: 'transfer', amount, accountId: fromId, toAccountId: toId, date, note, categoryId: 'transfer', createdAt: new Date().toISOString() }
       const accounts = state.accounts.map(a => {
         if (a.id === fromId) return { ...a, balance: a.balance - amount }
         if (a.id === toId)   return { ...a, balance: a.balance + amount }
@@ -138,10 +138,15 @@ export function AppProvider({ children }) {
   const [state, baseDispatch] = useReducer(reducer, null, () => ({ ...INITIAL_STATE, ...loadPin() }))
   const [isAuthLoading, setIsAuthLoading] = useState(true)
   const lastAction = useRef(null)
+  const lastSyncedAction = useRef(null)
+  const defaultSeedPromises = useRef(new Map())
 
   const dispatch = useCallback((action) => {
-    lastAction.current = action
-    baseDispatch(action)
+    const syncableAction = action.type === 'ADD_TRANSACTION' || action.type === 'TRANSFER'
+      ? { ...action, payload: { ...action.payload, id: action.payload.id || uuid() } }
+      : action
+    lastAction.current = syncableAction
+    baseDispatch(syncableAction)
   }, [baseDispatch])
 
   /* ---------- Supabase sync ---------- */
@@ -161,11 +166,12 @@ export function AppProvider({ children }) {
       switch (action.type) {
         case 'ADD_TRANSACTION': {
           const tx = action.payload
-          await supabase.from('transactions').insert({
+          const { error } = await supabase.from('transactions').upsert({
             id: tx.id, user_id: state.user.id, type: tx.type, amount: tx.amount,
             account_id: tx.accountId, to_account_id: tx.toAccountId, category_id: tx.categoryId,
             date: tx.date, payment_mode: tx.paymentMode, note: tx.note, tags: tx.tags || [],
-          })
+          }, { onConflict: 'id', ignoreDuplicates: true })
+          if (error) throw error
           await writeAccountBalances()
           break
         }
@@ -189,11 +195,12 @@ export function AppProvider({ children }) {
         }
         case 'TRANSFER': {
           const tx = action.payload
-          await supabase.from('transactions').insert({
+          const { error } = await supabase.from('transactions').upsert({
             id: tx.id, user_id: state.user.id, type: 'transfer', amount: tx.amount,
             account_id: tx.accountId, to_account_id: tx.toAccountId, category_id: null,
             date: tx.date, payment_mode: null, note: tx.note, tags: [],
-          })
+          }, { onConflict: 'id', ignoreDuplicates: true })
+          if (error) throw error
           await writeAccountBalances()
           break
         }
@@ -246,10 +253,13 @@ export function AppProvider({ children }) {
   }
 
   useEffect(() => {
+    const action = lastAction.current
+    if (!action || action === lastSyncedAction.current) return
+    lastSyncedAction.current = action
     let active = true
     syncToSupabase()
     return () => { active = false }
-  }, [state, lastAction.current, isAuthLoading])
+  }, [state, isAuthLoading])
 
   /* ---------- Auth + cloud data loading ---------- */
 
@@ -281,15 +291,25 @@ export function AppProvider({ children }) {
 
       // Seed default accounts & categories on first login if none exist
       if (accounts.length === 0 && categories.length === 0 && !profile.seeded) {
-        const [aRes, cRes] = await Promise.all([
-          supabase.from('accounts').insert(DEFAULT_ACCOUNTS.map(a => ({ user_id: user.id, name: a.name, icon: a.icon, color: a.color, balance: 0 }))).select(),
-          supabase.from('categories').insert(DEFAULT_CATEGORIES.map(c => ({ user_id: user.id, name: c.name, icon: c.icon, color: c.color, type: c.type }))).select(),
-        ])
-        if (aRes.error) throw aRes.error
-        if (cRes.error) throw cRes.error
-        accounts = aRes.data || []
-        categories = cRes.data || []
-        await supabase.from('profiles').update({ seeded: true }).eq('id', user.id)
+        let seedPromise = defaultSeedPromises.current.get(user.id)
+        if (!seedPromise) {
+          seedPromise = (async () => {
+            const [aRes, cRes] = await Promise.all([
+              supabase.from('accounts').insert(DEFAULT_ACCOUNTS.map(a => ({ user_id: user.id, name: a.name, icon: a.icon, color: a.color, balance: 0 }))).select(),
+              supabase.from('categories').insert(DEFAULT_CATEGORIES.map(c => ({ user_id: user.id, name: c.name, icon: c.icon, color: c.color, type: c.type }))).select(),
+            ])
+            if (aRes.error) throw aRes.error
+            if (cRes.error) throw cRes.error
+            const { error } = await supabase.from('profiles').update({ seeded: true }).eq('id', user.id)
+            if (error) throw error
+            return { accounts: aRes.data || [], categories: cRes.data || [] }
+          })()
+          defaultSeedPromises.current.set(user.id, seedPromise)
+          seedPromise.catch(() => defaultSeedPromises.current.delete(user.id))
+        }
+        const seededData = await seedPromise
+        accounts = seededData.accounts
+        categories = seededData.categories
       }
 
       dispatch({ type: 'LOAD_DATA', payload: {

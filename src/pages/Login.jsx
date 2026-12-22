@@ -1,38 +1,45 @@
 import React, { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { useAuth, isSupabaseConfigured } from '../context/AuthContext'
 import { Mail, Lock, ArrowRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { signUp, signIn, loading, isAuthenticated } = useAuth()
   const [mode, setMode] = useState('signin') // 'signin' | 'signup'
   const [form, setForm] = useState({ email: '', password: '' })
-  const [loading, setLoading] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  if (isAuthenticated) {
+    navigate('/')
+    return null
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
     if (!form.email || !form.password) return toast.error('Enter email and password')
-    setLoading(true)
+
+    // Pre-flight check: Supabase must be configured
+    if (!isSupabaseConfigured) {
+      return toast.error(
+        'Supabase not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env (copy from .env.example).'
+      )
+    }
+
+    setIsSubmitting(true)
     try {
       if (mode === 'signin') {
-        const { error } = await supabase.auth.signInWithPassword({ email: form.email, password: form.password })
-        if (error) throw error
+        await signIn(form.email, form.password)
         toast.success('Welcome back!')
       } else {
-        const { error } = await supabase.auth.signUp({
-          email: form.email,
-          password: form.password,
-          options: { data: { email: form.email } },
-        })
-        if (error) throw error
+        await signUp(form.email, form.password)
         toast.success('Account created! Check your email to confirm if verification is enabled.')
       }
       navigate('/')
     } catch (err) {
       toast.error(err.message || 'Authentication failed')
     } finally {
-      setLoading(false)
+      setIsSubmitting(false)
     }
   }
 
@@ -60,11 +67,11 @@ export default function Login() {
               <input className="flex-1 pl-1" type="password" placeholder="••••••••" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} />
             </div>
           </div>
-          <button type="submit" disabled={loading} className={`btn-primary w-full py-3 ${loading ? 'opacity-80 cursor-not-allowed' : ''}`}>
-            <span className={`flex items-center gap-2 ${loading ? 'hidden' : 'inline'}`}>
+          <button type="submit" disabled={isSubmitting} className={`btn-primary w-full py-3 ${isSubmitting ? 'opacity-80 cursor-not-allowed' : ''}`}>
+            <span className={`flex items-center gap-2 ${isSubmitting ? 'hidden' : 'inline'}`}>
               <ArrowRight size={14} /> {mode === 'signin' ? 'Sign In' : 'Sign Up'}
             </span>
-            {loading && 'Signing in...'}
+            {isSubmitting && 'Signing in...'}
           </button>
         </form>
 

@@ -1,5 +1,5 @@
-import jsPDF from 'jspdf'
-import 'jspdf-autotable'
+import { jsPDF } from 'jspdf'
+import { autoTable } from 'jspdf-autotable'
 import { format, parseISO } from 'date-fns'
 import { formatCurrency, filterByMonth, totalByType, getCategorySpend, CURRENCIES } from './helpers'
 
@@ -19,7 +19,18 @@ export default function exportMonthlyPdf({ month, transactions, accounts, catego
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const { symbol } = CURRENCIES[currency] || CURRENCIES.INR
   const allTime = !month
-  const monthTxns = allTime ? transactions : filterByMonth(transactions, month)
+  const normalizedTransactions = transactions.map(tx => ({
+    ...tx,
+    categoryId: tx.categoryId ?? tx.category_id,
+    accountId: tx.accountId ?? tx.account_id,
+    toAccountId: tx.toAccountId ?? tx.to_account_id,
+    paymentMode: tx.paymentMode ?? tx.payment_mode,
+  }))
+  const normalizedBudgets = budgets.map(budget => ({
+    ...budget,
+    categoryId: budget.categoryId ?? budget.category_id,
+  }))
+  const monthTxns = allTime ? normalizedTransactions : filterByMonth(normalizedTransactions, month)
   const income = totalByType(monthTxns, 'income')
   const expense = totalByType(monthTxns, 'expense')
   const netWorth = accounts.reduce((s, a) => s + (a.balance || 0), 0)
@@ -62,7 +73,7 @@ export default function exportMonthlyPdf({ month, transactions, accounts, catego
 
   // ---------------- Summary ----------------
   let y = sectionTitle('Summary', 61)
-  doc.autoTable({
+  autoTable(doc, {
     startY: y,
     head: [['Metric', 'Amount']],
     body: [
@@ -84,7 +95,7 @@ export default function exportMonthlyPdf({ month, transactions, accounts, catego
   const expenseCategories = categories.filter(c => c.type === 'expense')
   const catRows = expenseCategories.map(c => {
     const spent = getCategorySpend(monthTxns, c.id, month)
-    const budgetEntry = budgets.find(b => b.categoryId === c.id && b.month === month)
+    const budgetEntry = normalizedBudgets.find(b => b.categoryId === c.id && b.month === month)
     const budget = budgetEntry?.limit ?? 0
     const remaining = Math.max(0, budget - spent)
     const pct = budget > 0 ? Math.round((spent / budget) * 100) : 0
@@ -92,9 +103,9 @@ export default function exportMonthlyPdf({ month, transactions, accounts, catego
       ? [c.name, '-', formatCurrency(spent, currency), '-', '-']
       : [c.name, formatCurrency(budget, currency), formatCurrency(spent, currency), formatCurrency(remaining, currency), `${pct}%`]
   })
-  doc.autoTable({
+  autoTable(doc, {
     startY: y,
-    head: allTime ? ['Category', 'Budget', 'Spent', 'Remaining', '% Used'] : ['Category', 'Budget', 'Spent', 'Remaining', '% Used'],
+    head: [['Category', 'Budget', 'Spent', 'Remaining', '% Used']],
     body: catRows.length ? catRows : [['No expenses this month', '-', '-', '-', '-']],
     theme: 'grid',
     styles: { fontSize: 9, cellPadding: 4, textColor: [20, 20, 20] },
@@ -110,20 +121,24 @@ export default function exportMonthlyPdf({ month, transactions, accounts, catego
   const txRows = ordered.map(t => {
     const cat = categories.find(c => c.id === t.categoryId)
     const acc = accounts.find(a => a.id === t.accountId)
-    const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '<>'
+    const toAccount = accounts.find(a => a.id === t.toAccountId)
+    const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : ''
+    const accountLabel = t.type === 'transfer'
+      ? `${acc?.name || '-'} -> ${toAccount?.name || '-'}`
+      : acc?.name || '-'
     return [
       format(parseISO(t.date), 'dd MMM yyyy'),
       t.type.charAt(0).toUpperCase() + t.type.slice(1),
       cat?.name || '-',
-      acc?.name || '-',
+      accountLabel,
       t.paymentMode || '-',
       t.note || '-',
-      `${sign} ${formatCurrency(t.amount, currency)}`,
+      `${sign}${sign ? ' ' : ''}${formatCurrency(t.amount, currency)}`,
     ]
   })
-  doc.autoTable({
+  autoTable(doc, {
     startY: y,
-    head: [['Date', 'Type', 'Category', 'Account', 'Payment Mode', 'Note', 'Amount']],
+    head: [['Date', 'Type', 'Category', 'Account / Transfer', 'Payment Mode', 'Note', 'Amount']],
     body: txRows.length ? txRows : [['No transactions', '-', '-', '-', '-', '-', '-']],
     theme: 'grid',
     styles: { fontSize: 8, cellPadding: 3.5, overflow: 'linebreak', textColor: [20, 20, 20] },

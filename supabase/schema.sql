@@ -125,6 +125,18 @@ alter table public.budgets enable row level security;
 alter table public.goals enable row level security;
 alter table public.recurring enable row level security;
 
+grant usage on schema public to authenticated;
+
+grant select, insert, update, delete on table
+  public.profiles,
+  public.accounts,
+  public.categories,
+  public.transactions,
+  public.budgets,
+  public.goals,
+  public.recurring
+to authenticated;
+
 -- Profiles: users manage their own row
 drop policy if exists profiles_select_own on public.profiles;
 create policy profiles_select_own on public.profiles
@@ -224,6 +236,8 @@ create policy recurring_delete_own on public.recurring
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
+security definer
+set search_path = ''
 as $$
 begin
   insert into public.profiles (id, email, currency, dark_mode, seeded)

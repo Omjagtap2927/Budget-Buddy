@@ -42,28 +42,40 @@ export function AuthProvider({ children }) {
   }, [])
 
   const signUp = useCallback(async (email, password) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env')
+    }
     const { error } = await supabase.auth.signUp({ email, password })
     if (error) throw error
     toast.success('Account created! Please check your email to confirm.')
-  }, [])
+  }, [isSupabaseConfigured, supabase])
 
   const signIn = useCallback(async (email, password) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env')
+    }
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) throw error
-  }, [])
+  }, [isSupabaseConfigured, supabase])
 
   const signOut = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env')
+    }
     const { error } = await supabase.auth.signOut()
     if (error) throw error
-  }, [])
+  }, [isSupabaseConfigured, supabase])
 
   const resetPassword = useCallback(async (email) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env')
+    }
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/login`
     })
     if (error) throw error
     toast.success('Password reset email sent!')
-  }, [])
+  }, [isSupabaseConfigured, supabase])
 
   const value = {
     user,
@@ -80,3 +92,4 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext)
+export { isSupabaseConfigured }

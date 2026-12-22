@@ -3,8 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom
 import { Toaster } from 'react-hot-toast'
 import { AppProvider, useApp } from './context/AppContext'
 import { AuthProvider } from './context/AuthContext'
-import Sidebar from './components/Sidebar'
-import BottomNav from './components/BottomNav'
+import AppHeader from './components/AppHeader'
 import LockScreen from './components/LockScreen'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -24,12 +23,11 @@ function AppLayout() {
   if (!user) return <Navigate to="/login" replace />
   if (state.isLocked) return <LockScreen />
   return (
-    <div className="flex min-h-screen">
-      <Sidebar />
-      <main className="flex-1 overflow-y-auto">
+    <div className="flex min-h-screen flex-col">
+      <AppHeader />
+      <main className="flex-1">
         <Outlet />
       </main>
-      <BottomNav />
     </div>
   )
 }

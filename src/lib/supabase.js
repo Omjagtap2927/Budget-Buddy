@@ -9,19 +9,18 @@ const isConfigured =
   !supabaseUrl.includes('your-project-ref') &&
   !supabaseAnonKey.includes('your-supabase-anon-key')
 
-export const isSupabaseConfigured = isConfigured
-
+// Always create a client (won't throw on creation, only on actual requests).
+// If env is not configured, requests will fail gracefully with a clear error.
 let supabase
-if (isConfigured) {
-  try {
-    supabase = createClient(supabaseUrl, supabaseAnonKey)
-  } catch (err) {
-    console.warn('Failed to create Supabase client:', err)
-    supabase = null
-  }
+try {
+  supabase = createClient(supabaseUrl || '', supabaseAnonKey || '')
+} catch (err) {
+  console.warn('Failed to create Supabase client:', err)
+  supabase = null
 }
 
 export { supabase }
+export const isSupabaseConfigured = isConfigured
 
 if (!isConfigured) {
   console.warn(

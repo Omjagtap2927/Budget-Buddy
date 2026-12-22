@@ -54,15 +54,21 @@ export default function Transactions() {
   }
 
   function exportPdf() {
-    exportMonthlyPdf({
-      month: null,
-      transactions: state.transactions,
-      accounts: state.accounts,
-      categories: state.categories,
-      budgets: state.budgets,
-      userEmail: user?.email || '',
-      currency: state.currency,
-    })
+    try {
+      exportMonthlyPdf({
+        month: null,
+        transactions: state.transactions,
+        accounts: state.accounts,
+        categories: state.categories,
+        budgets: state.budgets,
+        userEmail: user?.email || '',
+        currency: state.currency,
+      })
+      toast.success('Transactions PDF downloaded')
+    } catch (error) {
+      console.error('Failed to export transactions PDF:', error)
+      toast.error(`PDF export failed: ${error.message || 'unknown error'}`)
+    }
   }
 
   return (
