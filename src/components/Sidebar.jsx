@@ -18,7 +18,7 @@ export default function Sidebar() {
   const { state, dispatch, user, signOut } = useApp()
   return (
     <aside className="hidden md:flex flex-col w-56 min-h-screen bg-white dark:bg-gray-900 border-r border-gray-100 dark:border-gray-800 p-4 gap-1">
-      <div className="text-lg font-bold text-blue-600 mb-4 px-2">💰 ExpenseIQ</div>
+      <div className="text-lg font-bold text-blue-600 mb-4 px-2">💰 Budget Buddy</div>
       {NAV.map(({ to, icon: Icon, label }) => (
         <NavLink key={to} to={to} end={to === '/'}
           className={({ isActive }) =>

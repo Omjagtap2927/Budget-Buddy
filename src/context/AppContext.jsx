@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useReducer, useEffect, useRef, useCallback } from 'react'
+import React, { createContext, useContext, useReducer, useState, useEffect, useRef, useCallback } from 'react'
 import { v4 as uuid } from 'uuid'
-import { supabase } from '../lib/supabase'
+import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import toast from 'react-hot-toast'
 
 const AppContext = createContext()
@@ -313,16 +313,45 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     let active = true
-    const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
+
+    // If Supabase is not configured (placeholder env values), skip auth entirely
+    if (!isSupabaseConfigured) {
       setIsAuthLoading(false)
-      if (session?.user) {
-        dispatch({ type: 'SET_USER', user: session.user })
-        await loadFromSupabase(session.user)
-      } else {
-        dispatch({ type: 'RESET' })
+      return
+    }
+
+    // Timeout fallback: if Supabase auth doesn't respond within 5s,
+    // stop showing the loading spinner so the user isn't stuck on a blank screen.
+    const timeout = setTimeout(() => {
+      if (active) {
+        console.warn('Supabase auth timed out. Check your .env configuration.')
+        setIsAuthLoading(false)
       }
-    })
-    return () => { active = false; sub.subscription.unsubscribe() }
+    }, 5000)
+
+    try {
+      const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
+        if (!active) return
+        clearTimeout(timeout)
+        setIsAuthLoading(false)
+        if (session?.user) {
+          dispatch({ type: 'SET_USER', user: session.user })
+          await loadFromSupabase(session.user)
+        } else {
+          dispatch({ type: 'RESET' })
+        }
+      })
+      return () => {
+        active = false
+        clearTimeout(timeout)
+        sub.subscription.unsubscribe()
+      }
+    } catch (err) {
+      console.error('Failed to initialize Supabase auth:', err)
+      clearTimeout(timeout)
+      setIsAuthLoading(false)
+      toast.error('Authentication unavailable. Please configure Supabase.')
+    }
   }, [])
 
   async function signOut() {

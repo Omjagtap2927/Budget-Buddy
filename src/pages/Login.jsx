@@ -40,7 +40,7 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 px-4">
       <div className="card w-full max-w-md">
         <div className="text-center mb-6">
-          <span className="text-2xl font-bold text-blue-600">💰 ExpenseIQ</span>
+          <span className="text-2xl font-bold text-blue-600">💰 Budget Buddy</span>
           <h2 className="text-xl font-bold mt-2">{mode === 'signin' ? 'Welcome back' : 'Create account'}</h2>
           <p className="text-sm text-gray-500">{mode === 'signin' ? 'Sign in to your account' : 'Join Budget Buddy today'}</p>
         </div>
